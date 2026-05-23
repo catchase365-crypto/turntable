@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Canon 智能复合机械转盘</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: #121212;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            color: #ffffff;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 上半部分：参数看板 */
+        .dashboard {
+            height: 40vh;
+            background: linear-gradient(180deg, #1a1a1a 0%, #0d0d0d 100%);
+            border-bottom: 3px solid #282828;
+            padding: 20px;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-gap: 12px;
+            box-shadow: inset 0 -10px 20px rgba(0,0,0,0.5);
+        }
+
+        .param-box {
+            background: rgba(30, 30, 30, 0.8);
+            border: 1px solid #333;
+            border-radius: 6px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: relative;
+            box-shadow: inset 0 2px 5px rgba(0,0,0,0.5);
+        }
+
+        .param-box.active {
+            border-color: #ff4500;
+        }
+
+        .param-label {
+            font-size: 11px;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .param-value {
+            font-size: 20px;
+            font-weight: bold;
+            color: #fff;
+            text-shadow: 0 0 10px rgba(255,255,255,0.2);
+            text-align: right;
+            font-family: 'Courier New', Courier, monospace;
+        }
+
+        .param-box.active .param-value {
+            color: #ff5722;
+            text-shadow: 0 0 15px rgba(255, 87, 34, 0.6);
+        }
+
+        /* 下半部分：机械转盘区 */
+        .dial-container {
+            height: 60vh;
+            position: relative;
+            background: #161616;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* 佳能标志性红线/刻度指示器 */
+        .indicator-line {
+            position: absolute;
+            top: calc(50% - 200px);
+            left: 50%;
+            width: 3px;
+            height: 25px;
+            background: #ff0000;
+            transform: translateX(-50%);
+            z-index: 100;
+            pointer-events: none;
+        }
+
+        .indicator-line::before {
+            content: '▼';
+            position: absolute;
+            bottom: -15px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #ff0000;
+            font-size: 12px;
+        }
+
+        /* 转盘物理轴心 */
+        .dial-center {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            background: radial-gradient(circle, #444 0%, #111 80%);
+            border-radius: 50%;
+            box-shadow: 0 0 10px rgba(0,0,0,0.8), inset 0 2px 3px rgba(255,255,255,0.2);
+            z-index: 50;
+            border: 2px solid #222;
+        }
+        
+        .dial-center::after {
+            content: '';
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background: #ff0000;
+            border-radius: 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        /* 共有圈体样式 */
+        .ring {
+            position: absolute;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transform-origin: center center;
+            background: radial-gradient(circle, #222 60%, #1a1a1a 100%);
+            box-shadow: 0 0 15px rgba(0,0,0,0.6), inset 0 0 10px rgba(255,255,255,0.05);
+            touch-action: none;
+            will-change: transform;
+        }
+
+        /* 模拟机械齿轮外圈纹理 */
+        .ring::before {
+            content: '';
+            position: absolute;
+            top: -3px; left: -3px; right: -3px; bottom: -3px;
+            border-radius: 50%;
+            border: 3px dashed #111;
+            opacity: 0.8;
+            pointer-events: none;
+        }
+
+        /* 圈内参数包裹器 */
+        .ring-text {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+        }
+
+        .ring-item {
+            position: absolute;
+            left: 50%;
+            top: 10px;
+            transform-origin: center bottom;
+            font-weight: 800;
+            color: #8c8c8c;
+            text-shadow: 0 -1px 0 #000;
+            font-size: 11px;
+            white-space: nowrap;
+        }
+
+        .ring-item.selected {
+            color: #ffffff;
+        }
+
+        /* 具体各圈尺寸定义 (由大到小) */
+        #ring-0 { width: 350px; height: 350px; z-index: 10; border: 4px solid #2d2d2d; }
+        #ring-1 { width: 300px; height: 300px; z-index: 11; border: 4px solid #282828; }
+        #ring-2 { width: 250px; height: 250px; z-index: 12; border: 4px solid #242424; }
+        #ring-3 { width: 200px; height: 200px; z-index: 13; border: 4px solid #1f1f1f; }
+        #ring-4 { width: 150px; height: 150px; z-index: 14; border: 4px solid #1a1a1a; }
+        #ring-5 { width: 100px; height: 100px; z-index: 15; border: 4px solid #151515; }
+
+        /* 针对不同层级字体的微调防止重叠 */
+        #ring-0 .ring-item { height: 165px; font-size: 13px; color: #ffeb3b; } /* 模式选择用金黄色模拟高级感 */
+        #ring-1 .ring-item { height: 140px; font-size: 12px; }
+        #ring-2 .ring-item { height: 115px; font-size: 11px; }
+        #ring-3 .ring-item { height: 90px; font-size: 10px; }
+        #ring-4 .ring-item { height: 65px; font-size: 10px; }
+        #ring-5 .ring-item { height: 40px; font-size: 9px; top: 4px;}
+
+    </style>
+</head>
+<body>
+
+    <!-- 上半部分：参数面板 -->
+    <div class="dashboard">
+        <div class="param-box" id="box-0">
+            <span class="param-label">MODE</span>
+            <span class="param-value" id="val-0">-</span>
+        </div>
+        <div class="param-box" id="box-1">
+            <span class="param-label">SHUTTER</span>
+            <span class="param-value" id="val-1">-</span>
+        </div>
+        <div class="param-box" id="box-2">
+            <span class="param-label">APERTURE</span>
+            <span class="param-value" id="val-2">-</span>
+        </div>
+        <div class="param-box" id="box-3">
+            <span class="param-label">ISO</span>
+            <span class="param-value" id="val-3">-</span>
+        </div>
+        <div class="param-box" id="box-4">
+            <span class="param-label">EXPOSURE</span>
+            <span class="param-value" id="val-4">-</span>
+        </div>
+        <div class="param-box" id="box-5">
+            <span class="param-label">W.BAL</span>
+            <span class="param-value" id="val-5">-</span>
+        </div>
+    </div>
+
+    <!-- 下半部分：共轴多层拨盘 -->
+    <div class="dial-container" id="dial-zone">
+        <div class="indicator-line"></div>
+        
+        <!-- 6个参数嵌套圆圈 (从外到内) -->
+        <!-- JS 会在此处动态渲染刻度和数据 -->
+        
+        <div class="dial-center"></div>
+    </div>
+
+    <script>
+        // 1. 核心相机参数配置 (至少6个，按转盘从外到内排列)
+        const config = [
+            { id: 0, name: "MODE", items: ["M", "Av", "Tv", "P", "AUTO", "SCN", "C1", "C2"] },
+            { id: 1, name: "SHUTTER", items: ["1/4000", "1/2000", "1/1000", "1/500", "1/250", "1/125", "1/60", "1/30", "1/15", "1/4", "1s", "2s"] },
+            { id: 2, name: "APERTURE", items: ["F1.4", "F2.0", "F2.8", "F4.0", "F5.6", "F8.0", "F11", "F16"] },
+            { id: 3, name: "ISO", items: ["100", "200", "400", "800", "1600", "3200", "6400", "AUTO"] },
+            { id: 4, name: "EXPOSURE", items: ["-3", "-2", "-1", "0", "+1", "+2", "+3"] },
+            { id: 5, name: "W.BAL", items: ["AWB", "SUN", "CLD", "SHD", "TNG", "FLU", "FLS"] }
+        ];
+
+        const dialZone = document.getElementById('dial-zone');
+        const centerCap = document.querySelector('.dial-center');
+
+        // 存储各个圈的当前状态
+        let ringsState = {};
+
+        // 2. 初始化渲染齿轮圆环与刻度文本
+        config.forEach((cfg, index) => {
+            const ring = document.createElement('div');
+            ring.className = 'ring';
+            ring.id = `ring-${index}`;
+            ring.dataset.index = index;
+
+            const textContainer = document.createElement('div');
+            textContainer.className = 'ring-text';
+
+            const totalItems = cfg.items.length;
+            const angleStep = 360 / totalItems;
+
+            cfg.items.forEach((item, i) => {
+                const itemEl = document.createElement('div');
+                itemEl.className = `ring-item item-${index}-${i}`;
+                itemEl.innerText = item;
+                
+                // 核心算法：计算每一个刻度在圆周上的旋转角度与定位
+                // 12点钟方向为0度起点
+                const itemAngle = i * angleStep;
+                itemEl.style.transform = `translateX(-50%) rotate(${itemAngle}deg)`;
+                textContainer.appendChild(itemEl);
+            });
+
+            ring.appendChild(textContainer);
+            // 插入到中心轴帽之前，确保层级正确
+            dialZone.insertBefore(ring, centerCap);
+
+            // 记录初始角度与状态
+            ringsState[index] = {
+                element: ring,
+                currentRotation: 0, // 当前累积旋转角度
+                startRotation: 0,
+                startAngle: 0,
+                angleStep: angleStep,
+                totalItems: totalItems,
+                items: cfg.items,
+                selectedIndex: 0
+            };
+
+            // 首次同步上方看板数据
+            updateDisplay(index, cfg.items[0]);
+        });
+
+        // 3. 全局多触摸事件监听与触控分发
+        let activeTouchId = null;
+        let activeRingIndex = null;
+
+        window.addEventListener('touchstart', (e) => {
+            // 支持独立多指操作，这里锁定当前滑动的最上层圆环
+            const touch = e.changedTouches[0];
+            const targetRing = touch.target.closest('.ring');
+            
+            if (targetRing) {
+                e.preventDefault();
+                activeRingIndex = parseInt(targetRing.dataset.index);
+                activeTouchId = touch.identifier;
+
+                const state = ringsState[activeRingIndex];
+                const rect = targetRing.getBoundingClientRect();
+                
+                // 轴心坐标
+                const cx = rect.left + rect.width / 2;
+                const cy = rect.top + rect.height / 2;
+
+                // 计算触摸初始点相对于轴心的极坐标弧度/角度
+                state.startAngle = Math.atan2(touch.clientY - cy, touch.clientX - cx) * 180 / Math.PI;
+                state.startRotation = state.currentRotation;
+
+                // 高亮当前激活的上方参数框
+                document.querySelectorAll('.param-box').forEach(b => b.classList.remove('active'));
+                document.getElementById(`box-${activeRingIndex}`).classList.add('active');
+            }
+        }, { passive: false });
+
+        window.addEventListener('touchmove', (e) => {
+            if (activeRingIndex === null) return;
+
+            // 寻找对应的触控点
+            let currentTouch = null;
+            for (let i = 0; i < e.touches.length; i++) {
+                if (e.touches[i].identifier === activeTouchId) {
+                    currentTouch = e.touches[i];
+                    break;
+                }
+            }
+
+            if (!currentTouch) return;
+            e.preventDefault();
+
+            const state = ringsState[activeRingIndex];
+            const rect = state.element.getBoundingClientRect();
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+
+            // 当前触控点角度
+            const currentAngle = Math.atan2(currentTouch.clientY - cy, currentTouch.clientX - cx) * 180 / Math.PI;
+            
+            // 计算旋转差值值
+            let deltaAngle = currentAngle - state.startAngle;
+            
+            // 实时更新转盘物理旋转 (Indefinite Smooth Rotation)
+            let targetRot = state.startRotation + deltaAngle;
+            state.currentRotation = targetRot;
+            state.element.style.transform = `rotate(${targetRot}deg)`;
+
+            // 实时计算当前对准 12 点钟(顶部刻度红线)的参数索引值
+            // 顺时针旋转时，顶部的元素索引应该递减；逆时针增加
+            let calculatedIndex = Math.round(-targetRot / state.angleStep) % state.totalItems;
+            if (calculatedIndex < 0) calculatedIndex += state.totalItems;
+
+            if (calculatedIndex !== state.selectedIndex) {
+                state.selectedIndex = calculatedIndex;
+                updateDisplay(activeRingIndex, state.items[calculatedIndex]);
+                triggerHaptic(); // 触发刻度卡顿咬合伪震动
+            }
+        }, { passive: false });
+
+        window.addEventListener('touchend', (e) => {
+            if (activeRingIndex === null) return;
+            
+            // 检查抬起的是否是当前控制环的触控点
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                if (e.changedTouches[i].identifier === activeTouchId) {
+                    
+                    // 模拟佳能机械段落拨盘：松手时自动吸附/磁性对齐到最近的有效参数刻度
+                    const state = ringsState[activeRingIndex];
+                    const snapRotation = Math.round(state.currentRotation / state.angleStep) * state.angleStep;
+                    
+                    state.currentRotation = snapRotation;
+                    state.element.style.transition = "transform 0.2s cubic-bezier(0.25, 1, 0.5, 1)";
+                    state.element.style.transform = `rotate(${snapRotation}deg)`;
+
+                    setTimeout(() => {
+                        state.element.style.transition = "none";
+                    }, 200);
+
+                    // 最终修正并高亮选中的DOM文本
+                    let finalIndex = Math.round(-snapRotation / state.angleStep) % state.totalItems;
+                    if (finalIndex < 0) finalIndex += state.totalItems;
+                    
+                    document.querySelectorAll(`.ring-${activeRingIndex} .ring-item`).forEach(el => el.classList.remove('selected'));
+                    const selectedItemEl = document.querySelector(`.item-${activeRingIndex}-${finalIndex}`);
+                    if(selectedItemEl) selectedItemEl.classList.add('selected');
+
+                    activeRingIndex = null;
+                    activeTouchId = null;
+                    break;
+                }
+            }
+        });
+
+        // 4. 更新面板数值方法
+        function updateDisplay(ringIdx, value) {
+            const valEl = document.getElementById(`val-${ringIdx}`);
+            if (valEl) valEl.innerText = value;
+        }
+
+        // 5. 机械齿轮拨动原生的轻微触觉反馈（配合手机震动API）
+        function triggerHaptic() {
+            if (navigator.vibrate) {
+                navigator.vibrate(8); // 8毫秒的短促机械感震动
+            }
+        }
+    </script>
+</body>
+</html>
